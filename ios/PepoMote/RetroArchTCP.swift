@@ -97,7 +97,7 @@ extension RetroArchServerManager {
         case "hotkey":
             let name = json["name"] as? String ?? ""
             let down = json["down"] as? Bool ?? true
-            if let hk = RetroArchPacket.hotkey(name: name) {
+            if let hk = RetroArchPacket.hotkeys[name] {
                 if hk.hold {
                     if down { session?.activeHoldCommands.insert(hk.cmd) } else { session?.activeHoldCommands.remove(hk.cmd) }
                 } else if down { sendRetroArchCommand(hk.cmd) }
@@ -134,7 +134,6 @@ extension RetroArchServerManager {
 
     func updateClientList() {
         let list = sessions.values.sorted { $0.slot < $1.slot }.map { "J\($0.slot + 1): \($0.name) (\($0.padKind))" }
-        Task { @MainActor in self.connectedClients = list }
+        DispatchQueue.main.async { self.connectedClients = list }
     }
 }
-

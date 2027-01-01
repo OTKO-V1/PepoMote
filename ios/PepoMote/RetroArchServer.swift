@@ -2,8 +2,7 @@ import Foundation
 import SwiftUI
 import Network
 
-@MainActor
-final class RetroArchServerManager: ObservableObject {
+final class RetroArchServerManager: ObservableObject, @unchecked Sendable {
     static let shared = RetroArchServerManager()
 
     @Published var isRunning = false
@@ -26,7 +25,7 @@ final class RetroArchServerManager: ObservableObject {
     var nextSessionId: UInt32 = 100
     private var frameTimer: DispatchSourceTimer?
 
-    final class ClientSession {
+    final class ClientSession: @unchecked Sendable {
         let sessionId: UInt32
         let slot: Int
         var name: String
@@ -55,14 +54,16 @@ final class RetroArchServerManager: ObservableObject {
     }
 
     func refreshIP() {
-        localIP = SilentAudioKeepAlive.getWiFiIPAddress() ?? "Sin Wi-Fi"
+        let ip = SilentAudioKeepAlive.getWiFiIPAddress() ?? "Sin Wi-Fi"
+        DispatchQueue.main.async { self.localIP = ip }
     }
 
     func regenerateCredentials() {
         var bytes = [UInt8](repeating: 0, count: 16)
         _ = SecRandomCopyBytes(kSecRandomDefault, bytes.count, &bytes)
         tokenHex = bytes.map { String(format: "%02x", $0) }.joined()
-        pairCode = String(format: "%04d", Int.random(in: 1000...9999))
+        let code = String(format: "%04d", Int.random(in: 1000...9999))
+        DispatchQueue.main.async { self.pairCode = code }
     }
 
     func toggle() {
@@ -94,7 +95,7 @@ final class RetroArchServerManager: ObservableObject {
             self.raCmdConnection?.cancel()
             self.raCmdConnection = nil
 
-            Task { @MainActor in
+            DispatchQueue.main.async {
                 self.isRunning = false
                 self.connectedClients = []
                 self.statusText = "Detenido"
@@ -140,12 +141,12 @@ final class RetroArchServerManager: ObservableObject {
             timer.resume()
             frameTimer = timer
 
-            Task { @MainActor in
+            DispatchQueue.main.async {
                 self.isRunning = true
                 self.statusText = "Escuchando en puerto 26761"
             }
         } catch {
-            Task { @MainActor in
+            DispatchQueue.main.async {
                 self.isRunning = false
                 self.statusText = "Error de red: \(error.localizedDescription)"
             }

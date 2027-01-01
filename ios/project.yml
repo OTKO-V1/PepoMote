@@ -1,6 +1,3 @@
-# Proyecto Xcode generado con XcodeGen (`xcodegen generate` en ios/).
-# Sin Mac a mano: la CI (.github/workflows/ios.yml) lo genera, compila,
-# pasa los tests en el simulador y empaqueta el IPA sin firmar para AltStore.
 name: PepoMote
 options:
   bundleIdPrefix: dev.pepotech
@@ -42,6 +39,8 @@ targets:
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
         UIRequiresFullScreen: true
+        UIBackgroundModes:
+          - audio
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationLandscapeLeft
@@ -65,10 +64,8 @@ targets:
     platform: iOS
     sources:
       - path: PepoMoteTests
-      # Vectores dorados del protocolo, como recursos del bundle de tests
       - path: ../protocol/vectors
         buildPhase: resources
-      # La tabla de plantillas de RetroArch (pmp::retro), para el test de paridad
       - path: ../protocol/retro-layouts.json
         buildPhase: resources
     dependencies:

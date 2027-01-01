@@ -5,16 +5,12 @@ struct RootView: View {
     @EnvironmentObject var model: AppModel
     @ObservedObject var link = LinkState.shared
     @ObservedObject private var updates = UpdateManager.shared
+    @State private var showRetroServer = false
 
     private var canOfferUpdate: Bool {
         !model.scanning && (model.screen == .home || model.screen == .settings)
     }
 
-    /// Apaisado fijo mientras el GamePad o el mando + Nunchuk estén en
-    /// pantalla; el resto gira solo si el bloqueo de giro del Centro de
-    /// control está quitado (lo decide iOS). Cada uno de los dos va hacia su
-    /// lado elegido (Ajustes, o el que se confirme la primera vez: hasta
-    /// entonces, los dos apaisados).
     private var orientationMask: UIInterfaceOrientationMask {
         guard model.screen == .controller, Route.forcesLandscape(link.link, link.intent) else { return .all }
         if Route.wiiLandscapeNunchuk(link.link) {
@@ -29,6 +25,29 @@ struct RootView: View {
             screenView
                 .id(model.screen)
                 .transition(.opacity)
+            if model.screen == .home {
+                VStack {
+                    HStack {
+                        Spacer()
+                        Button(action: { showRetroServer = true }) {
+                            HStack(spacing: 6) {
+                                Image(systemName: "antenna.radiowaves.left.and.right")
+                                Text("Servidor RetroArch")
+                            }
+                            .font(PepoFont.bodyMedium())
+                            .foregroundColor(Pepo.text)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 8)
+                            .background(Pepo.card)
+                            .clipShape(Capsule())
+                            .overlay(Capsule().stroke(Pepo.cardBorder, lineWidth: 1.5))
+                        }
+                        .padding(.top, 14)
+                        .padding(.trailing, 16)
+                    }
+                    Spacer()
+                }
+            }
             if let t = model.toast {
                 ToastView(text: t)
                     .transition(.opacity)
@@ -37,12 +56,9 @@ struct RootView: View {
         .animation(.easeInOut(duration: 0.18), value: model.screen)
         .animation(.easeInOut(duration: 0.2), value: model.toast)
         .pepoImmersive()
-        // Error de conexión: al escáner si el PC ya no reconoce el
-        // emparejamiento, o aviso y vuelta al inicio
         .onReceive(link.$link) { l in
             if case .failed(let code, let msg) = l { model.onLinkFailed(code: code, msg: msg) }
         }
-        // Al salir del mando, como estaba
         .onChange(of: orientationMask) { m in OrientationLock.set(m) }
         .onChange(of: canOfferUpdate) { updates.setPresentationAllowed($0) }
         .onAppear {
@@ -53,6 +69,9 @@ struct RootView: View {
         .sheet(item: $updates.offer) { release in
             UpdateOfferSheet(release: release)
                 .onAppear { updates.markOfferPresented(release) }
+        }
+        .sheet(isPresented: $showRetroServer) {
+            RetroArchServerSheet()
         }
         .fullScreenCover(isPresented: $model.scanning) {
             QRScannerScreen { contents in
@@ -84,8 +103,6 @@ struct RootView: View {
     }
 }
 
-/// El mando, según `Route`: GamePad de Wii U (confirmado o pedido y
-/// pendiente), Nunchuk, o los layouts Wii de siempre según la orientación.
 struct ControllerRoute: View {
     @EnvironmentObject var model: AppModel
     @ObservedObject var link = LinkState.shared
@@ -100,13 +117,8 @@ struct ControllerRoute: View {
                 case .nunchuk:
                     NunchukScreen(onDisconnect: { model.disconnect() })
                 case .wii:
-                    // Selector Puntero/Dolphin/Wii U: entrando por Conectar/Mando/Wii U
-                    // con el ajuste activo (y siempre dentro de Wii U). Por Dolphin:
-                    // pantalla solo-Dolphin.
                     let showChips = !model.controllerDolphinOnly && AppPrefs.showDolphinChips
                     if landscape {
-                        // Dolphin con el Nunchuk en el mismo móvil (confirmado por el
-                        // receptor): mando + Nunchuk a dos manos; si no, el NES de siempre
                         if Route.wiiLandscapeNunchuk(link.link) {
                             WiimoteNunchukScreen(showChips: showChips, onDisconnect: { model.disconnect() })
                         } else {
@@ -122,7 +134,6 @@ struct ControllerRoute: View {
     }
 }
 
-/// Aviso corto abajo (el Toast de Android).
 struct ToastView: View {
     let text: String
 
@@ -146,8 +157,6 @@ struct ToastView: View {
 }
 
 extension View {
-    /// Inmersivo, como en Android: sin barra de estado mientras se usa la app
-    /// y, en iOS 16+, con el indicador de inicio atenuado (vuelve al deslizar).
     @ViewBuilder
     func pepoImmersive() -> some View {
         if #available(iOS 16.0, *) {

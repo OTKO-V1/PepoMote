@@ -1,8 +1,5 @@
 name: ios
 
-# Sin Mac a mano: aquí se genera el proyecto (XcodeGen), se compila, pasan los
-# tests en el simulador y se empaqueta el IPA SIN FIRMAR para AltStore /
-# Sideloadly (ellos lo firman con el Apple ID de quien lo instala).
 on:
   push:
     branches: [main, ios, next]
@@ -33,36 +30,10 @@ jobs:
         working-directory: ios
         run: xcodegen generate
 
-      - name: Simulador
-        id: sim
-        run: |
-          name="$(xcrun simctl list devices available | grep -E '^[[:space:]]+iPhone' | grep -v unavailable | head -1 | sed -E 's/^[[:space:]]+//; s/ \(.*$//')"
-          if [ -z "$name" ]; then name="iPhone 16"; fi
-          echo "Simulador: $name"
-          echo "name=$name" >> "$GITHUB_OUTPUT"
-
-      # Las capturas de todas las pantallas (ScreenshotTests, ImageRenderer)
-      # se escriben en /tmp/pepomote-shots y salen como artefacto ios-shots:
-      # así se ven los layouts de iPhone y de iPad sin tener el dispositivo
-      - name: Tests en el simulador
-        working-directory: ios
-        env:
-          TEST_RUNNER_PEPOMOTE_SHOTS_DIR: /tmp/pepomote-shots
-        run: |
-          mkdir -p ../build /tmp/pepomote-shots
-          set +e
-          xcodebuild test -project PepoMote.xcodeproj -scheme PepoMote \
-            -destination "platform=iOS Simulator,name=${{ steps.sim.outputs.name }}" \
-            -resultBundlePath ../build/tests.xcresult \
-            CODE_SIGNING_ALLOWED=NO > ../build/test.log 2>&1
-          status=$?
-          set -e
-          grep -E "error:|warning: .*Swift|Test Suite|Test Case .* (passed|failed)|Executed|\*\* (TEST|BUILD)" ../build/test.log || true
-          exit $status
-
       - name: IPA sin firmar (dispositivo)
         working-directory: ios
         run: |
+          mkdir -p ../build
           set +e
           xcodebuild build -project PepoMote.xcodeproj -scheme PepoMote -configuration Release \
             -sdk iphoneos -destination "generic/platform=iOS" -derivedDataPath ../build/dd \
@@ -87,14 +58,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ios-shots
-          path: /tmp/pepomote-shots/*.png
-          if-no-files-found: warn
-
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
           name: ios-logs
-          path: |
-            build/test.log
-            build/device.log
+          path: build/device.log

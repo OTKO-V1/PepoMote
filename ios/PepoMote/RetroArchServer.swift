@@ -8,6 +8,7 @@ final class RetroArchServerManager: ObservableObject, @unchecked Sendable {
     @Published var isRunning = false
     @Published var localIP: String = "0.0.0.0"
     @Published var pairCode: String = "0000"
+    @Published var pairURL: String = ""
     @Published var connectedClients: [String] = []
     @Published var packetCount: UInt64 = 0
     @Published var statusText: String = "Detenido"
@@ -49,13 +50,18 @@ final class RetroArchServerManager: ObservableObject, @unchecked Sendable {
     }
 
     init() {
-        refreshIP()
         regenerateCredentials()
+        refreshIP()
     }
 
     func refreshIP() {
         let ip = SilentAudioKeepAlive.getWiFiIPAddress() ?? "Sin Wi-Fi"
-        DispatchQueue.main.async { self.localIP = ip }
+        let hostName = UIDevice.current.name.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? "iPad"
+        let url = "pepomote://pair?v=1&host=\(ip)&port=26761&t=\(tokenHex)&name=\(hostName)"
+        DispatchQueue.main.async {
+            self.localIP = ip
+            self.pairURL = url
+        }
     }
 
     func regenerateCredentials() {
@@ -64,6 +70,7 @@ final class RetroArchServerManager: ObservableObject, @unchecked Sendable {
         tokenHex = bytes.map { String(format: "%02x", $0) }.joined()
         let code = String(format: "%04d", Int.random(in: 1000...9999))
         DispatchQueue.main.async { self.pairCode = code }
+        refreshIP()
     }
 
     func toggle() {
@@ -72,8 +79,7 @@ final class RetroArchServerManager: ObservableObject, @unchecked Sendable {
 
     func start() {
         guard !isRunning else { return }
-        refreshIP()
-        if tokenHex.isEmpty { regenerateCredentials() }
+        if tokenHex.isEmpty { regenerateCredentials() } else { refreshIP() }
         if keepAliveAudio { audioKeepAlive.start() }
         queue.async { [weak self] in self?.startNetworking() }
     }

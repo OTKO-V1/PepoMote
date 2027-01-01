@@ -11,14 +11,14 @@ on:
 
 jobs:
   ios:
-    runs-on: macos-14
+    runs-on: macos-26
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 
       - name: Xcode
         run: |
-          latest="$(ls -d /Applications/Xcode_16*.app 2>/dev/null | sort -V | tail -1)"
+          latest="$(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -1)"
           if [ -n "$latest" ]; then sudo xcode-select -s "$latest"; fi
           xcodebuild -version
           swift --version | head -1
@@ -54,6 +54,13 @@ jobs:
         with:
           name: PepoMote-ios
           path: dist/PepoMote.ipa
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-logs
+          path: build/device.log
+
 
       - uses: actions/upload-artifact@v4
         if: always()

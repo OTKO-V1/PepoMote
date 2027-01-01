@@ -24,7 +24,7 @@ jobs:
           swift --version | head -1
 
       - name: XcodeGen
-        run: brew install xcodegen
+        run: command -v xcodegen >/dev/null 2>&1 || brew install xcodegen
 
       - name: Generar proyecto
         working-directory: ios
@@ -54,16 +54,15 @@ jobs:
         with:
           name: PepoMote-ios
           path: dist/PepoMote.ipa
+          overwrite: true
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: ios-logs
           path: build/device.log
+          overwrite: true
 
-
-      - uses: actions/upload-artifact@v4
-        if: always()
         with:
           name: ios-logs
           path: build/device.log

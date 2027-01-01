@@ -62,7 +62,3 @@ jobs:
           name: ios-logs
           path: build/device.log
           overwrite: true
-
-        with:
-          name: ios-logs
-          path: build/device.log

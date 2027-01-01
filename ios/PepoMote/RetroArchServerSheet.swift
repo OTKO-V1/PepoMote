@@ -1,4 +1,5 @@
 import SwiftUI
+import CoreImage.CIFilterBuiltins
 
 struct RetroArchServerSheet: View {
     @Environment(\.dismiss) private var dismiss
@@ -32,14 +33,25 @@ struct RetroArchServerSheet: View {
                     .background(Color(white: 0.14))
                     .cornerRadius(16)
 
-                    VStack(alignment: .leading, spacing: 12) {
+                    VStack(spacing: 12) {
                         HStack {
-                            Text("Datos para tu iPhone")
+                            Text("Escanea este QR con tu iPhone")
                                 .font(.headline)
                                 .foregroundColor(.white)
                             Spacer()
                             Button("Actualizar IP") { server.refreshIP() }
                                 .font(.caption.bold())
+                        }
+
+                        if let qr = generateQRCode(from: server.pairURL) {
+                            Image(uiImage: qr)
+                                .interpolation(.none)
+                                .resizable()
+                                .scaledToFit()
+                                .frame(width: 210, height: 210)
+                                .padding(12)
+                                .background(Color.white)
+                                .cornerRadius(14)
                         }
 
                         HStack {
@@ -80,7 +92,7 @@ struct RetroArchServerSheet: View {
                         }
 
                         if server.connectedClients.isEmpty {
-                            Text("Ningún móvil conectado todavía. Abre PepoMote en tu iPhone SE 3 y conéctate a esta IP con el código de arriba.")
+                            Text("Ningún móvil conectado todavía. Escanea el QR desde PepoMote en tu iPhone SE 3.")
                                 .font(.footnote)
                                 .foregroundColor(.gray)
                         } else {
@@ -126,5 +138,17 @@ struct RetroArchServerSheet: View {
         }
         .navigationViewStyle(.stack)
         .onAppear { server.refreshIP() }
+    }
+
+    private func generateQRCode(from string: String) -> UIImage? {
+        guard !string.isEmpty else { return nil }
+        let context = CIContext()
+        let filter = CIFilter.qrCodeGenerator()
+        filter.message = Data(string.utf8)
+        filter.correctionLevel = "M"
+        guard let output = filter.outputImage else { return nil }
+        let scaled = output.transformed(by: CGAffineTransform(scaleX: 10, y: 10))
+        guard let cgImage = context.createCGImage(scaled, from: scaled.extent) else { return nil }
+        return UIImage(cgImage: cgImage)
     }
 }
